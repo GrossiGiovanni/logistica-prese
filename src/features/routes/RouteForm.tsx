@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useState, useRef, useEffect, useCallback } from "react";
+import { useActionState, useState, useRef, useEffect, useCallback, startTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { Route, Driver, Vehicle } from "@prisma/client";
 import { createRoute, updateRoute, autosaveRouteDraft } from "./actions";
 import { FormSection, Field } from "@/components/forms/FormSection";
-import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { routeShiftLabels, vehicleTypeLabels, toOptions } from "@/lib/labels";
 import { toDateInputValue } from "@/lib/dates";
 import type { ActionResult } from "@/lib/validations";
@@ -22,21 +22,53 @@ export function RouteForm({
 }) {
   // L'id vive in un ref perché serve dentro callback stabili (autosave e submit).
   const draftIdRef = useRef(route?.id ?? "");
+  const router = useRouter();
+  const isNew = !route;
+
+  // Salvataggio automatico in corso: il submit lo aspetta, così non nascono
+  // due giri (uno dall'autosave e uno da "Crea giro").
+  const inflightRef = useRef<Promise<void> | null>(null);
+  const submittingRef = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Se l'autosave ha già creato la bozza, il submit deve AGGIORNARE quel giro,
   // altrimenti si creerebbe un doppione.
   const submitAction = useCallback(
     async (prev: ActionResult | null, fd: FormData): Promise<ActionResult> => {
-      const id = draftIdRef.current;
-      if (id) {
-        fd.set("id", id);
-        return updateRoute(prev, fd);
+      if (timer.current) clearTimeout(timer.current);
+      submittingRef.current = true;
+      try {
+        if (inflightRef.current) await inflightRef.current;
+      } catch {
+        // l'esito dell'autosave non blocca il salvataggio esplicito
       }
-      return createRoute(prev, fd);
+      const id = draftIdRef.current;
+      try {
+        if (id) {
+          fd.set("id", id);
+          const res = await updateRoute(prev, fd);
+          // "Crea giro" su una bozza già salvata in automatico: apri il giro.
+          if (res.ok && isNew) router.push(`/giri/${id}`);
+          return res;
+        }
+        return await createRoute(prev, fd);
+      } finally {
+        submittingRef.current = false;
+      }
     },
-    [],
+    [isNew, router],
   );
-  const [state, formAction] = useActionState<ActionResult | null, FormData>(submitAction, null);
+  const [state, formAction, isPending] = useActionState<ActionResult | null, FormData>(submitAction, null);
+
+  // Submit gestito a mano (non con <form action>): React 19 dopo un'azione di
+  // form AZZERA i campi, ma le tendine controllate (autista/mezzo) restavano a
+  // video su "Nessuno" e il salvataggio automatico successivo cancellava
+  // autista e mezzo dal giro. Così il form resta com'è dopo il salvataggio.
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => formAction(fd));
+  }
   const errors = state && !state.ok ? state.fieldErrors : undefined;
 
   // Abbinamento fisso autista <-> mezzo: scelto l'uno, propone l'altro.
@@ -58,23 +90,34 @@ export function RouteForm({
   const [draftId, setDraftId] = useState(route?.id ?? "");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const saveDraft = useCallback(async () => {
     const form = formRef.current;
-    if (!form) return;
-    const fd = new FormData(form);
-    if (draftIdRef.current) fd.set("id", draftIdRef.current);
-    setSaving(true);
-    const res = await autosaveRouteDraft(fd);
-    setSaving(false);
-    if (res.ok) {
-      if (res.id && !draftIdRef.current) {
-        draftIdRef.current = res.id;
-        setDraftId(res.id);
+    if (!form || submittingRef.current) return;
+    // Un autosave alla volta, in ordine: il successivo parte dopo il precedente.
+    const previous = inflightRef.current;
+    const run = (async () => {
+      if (previous) await previous.catch(() => undefined);
+      if (submittingRef.current) return;
+      const fd = new FormData(form);
+      if (draftIdRef.current) fd.set("id", draftIdRef.current);
+      setSaving(true);
+      try {
+        const res = await autosaveRouteDraft(fd);
+        if (res.ok) {
+          if (res.id && !draftIdRef.current) {
+            draftIdRef.current = res.id;
+            setDraftId(res.id);
+          }
+          setSavedAt(new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }));
+        }
+      } finally {
+        setSaving(false);
       }
-      setSavedAt(new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }));
-    }
+    })();
+    inflightRef.current = run;
+    await run;
+    if (inflightRef.current === run) inflightRef.current = null;
   }, []);
 
   /** Programma un salvataggio dopo una breve pausa dalla digitazione. */
@@ -110,7 +153,7 @@ export function RouteForm({
   return (
     <form
       ref={formRef}
-      action={formAction}
+      onSubmit={onSubmit}
       onChange={scheduleSave}
       onBlur={scheduleSave}
       className="space-y-4"
@@ -183,9 +226,9 @@ export function RouteForm({
       {state && state.ok ? <p className="text-sm text-emerald-600">Modifiche salvate.</p> : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <ConfirmButton variant="primary">
-          {draftId ? "Salva modifiche" : "Crea giro"}
-        </ConfirmButton>
+        <button type="submit" className="btn-primary" disabled={isPending}>
+          {isPending ? "Attendere..." : draftId ? "Salva modifiche" : "Crea giro"}
+        </button>
         {draftId && !route ? (
           <a href={`/giri/${draftId}`} className="btn-secondary">
             Apri giro (assegna prese)
