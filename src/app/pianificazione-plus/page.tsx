@@ -5,6 +5,7 @@ import { PlusBoard, type PlusPickup, type PlusRoute } from "@/features/plus/Plus
 import { listUnassignedPickups } from "@/features/pickups/queries";
 import { listRoutes } from "@/features/routes/queries";
 import { ensureRecurringForDate } from "@/features/recurring-pickups/generate";
+import { ensureAutoRoutesForDate } from "@/features/routes/auto-routes-db";
 import { getOpDate } from "@/lib/persisted-filters";
 import { requireBranchId } from "@/lib/branch";
 import {
@@ -77,6 +78,8 @@ export default async function PianificazionePlusPage({
   const selectedDate = safeDateInput([date, await getOpDate()], tomorrowInputValue());
 
   await ensureRecurringForDate(selectedDate);
+  // Giri vuoti di mattina/pomeriggio per gli autisti con "Giri automatici".
+  await ensureAutoRoutesForDate(branchId, selectedDate);
 
   const [unassignedRaw, routesRaw, warehouse] = await Promise.all([
     listUnassignedPickups(branchId, selectedDate),

@@ -34,7 +34,8 @@ export function listRoutes(branchId: string, date?: string) {
   return prisma.route.findMany({
     where: { branchId, ...(date ? { routeDate: parseDateOnly(date) } : {}) },
     include: routeInclude,
-    orderBy: [{ routeDate: "asc" }, { shift: "asc" }, { createdAt: "asc" }],
+    // A parità di creazione (giri automatici nati insieme) ordine per autista.
+    orderBy: [{ routeDate: "asc" }, { shift: "asc" }, { createdAt: "asc" }, { driver: { name: "asc" } }],
   });
 }
 

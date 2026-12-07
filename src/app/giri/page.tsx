@@ -6,6 +6,7 @@ import { RouteStatusBadge } from "@/components/badges/StatusBadge";
 import { RouteWarningBadges } from "@/components/badges/WarningBadge";
 import { DateSelector } from "@/components/ui/DateSelector";
 import { listRoutes } from "@/features/routes/queries";
+import { ensureAutoRoutesForDate } from "@/features/routes/auto-routes-db";
 import { getOpDate } from "@/lib/persisted-filters";
 import { requireBranchId } from "@/lib/branch";
 import { routeTotalPallets, routeOccupiedMeters, routeUsesMotrice, getRouteWarnings } from "@/lib/warnings";
@@ -20,6 +21,8 @@ export default async function GiriPage({
   const { date } = await searchParams;
   const branchId = await requireBranchId();
   const selectedDate = safeDateInput([date, await getOpDate()], tomorrowInputValue());
+  // Giri vuoti di mattina/pomeriggio per gli autisti con "Giri automatici".
+  await ensureAutoRoutesForDate(branchId, selectedDate);
   const routes = await listRoutes(branchId, selectedDate);
 
   return (

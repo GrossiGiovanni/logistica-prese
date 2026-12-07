@@ -65,6 +65,14 @@ export function DriverForm({
             <CheckboxField label="Attivo" name="active" defaultChecked={driver?.active ?? true} />
           </div>
         </Field>
+        <Field
+          label="Giri automatici"
+          hint="Ogni giorno feriale (lun–ven) nascono da soli i suoi giri vuoti di mattina e pomeriggio, col mezzo predefinito."
+        >
+          <div className="flex flex-wrap gap-6 pt-2">
+            <CheckboxField label="Crea in automatico giro mattina e pomeriggio" name="autoRoutes" defaultChecked={driver?.autoRoutes ?? false} />
+          </div>
+        </Field>
         <Field label="Note" htmlFor="notes" error={errors?.notes} full>
           <textarea id="notes" name="notes" defaultValue={driver?.notes ?? ""} rows={2} className="field-input" />
         </Field>

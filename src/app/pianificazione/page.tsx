@@ -13,6 +13,7 @@ import { assignPickupToRoute, deleteRoute, setResoRoute } from "@/features/route
 import { cancelPickup } from "@/features/pickups/actions";
 import { deleteReso } from "@/features/resi/actions";
 import { ensureRecurringForDate } from "@/features/recurring-pickups/generate";
+import { ensureAutoRoutesForDate } from "@/features/routes/auto-routes-db";
 import { prisma } from "@/lib/db";
 import { requireBranchId } from "@/lib/branch";
 import {
@@ -53,6 +54,8 @@ export default async function PianificazionePage({
   // Materializza le prese fisse del giorno (idempotente). I giri NON sono
   // automatici: l'operatore li crea manualmente.
   await ensureRecurringForDate(selectedDate);
+  // Giri vuoti di mattina/pomeriggio per gli autisti con "Giri automatici".
+  await ensureAutoRoutesForDate(branchId, selectedDate);
 
   const [{ routes, kpi }, unassigned, resi, warehouse] = await Promise.all([
     getDailyStats(branchId, selectedDate),

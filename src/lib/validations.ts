@@ -111,6 +111,7 @@ export const driverSchema = z.object({
   company: driverCompany,
   defaultVehicleId: optionalString,
   active: checkbox,
+  autoRoutes: checkbox,
   notes: optionalString,
 });
 export type DriverInput = z.infer<typeof driverSchema>;

@@ -28,6 +28,7 @@ export default async function AutistiPage({
             {d.name}
           </Link>
           {d.company === "EUROSARDA" ? <Badge tone="blue">Eurosarda</Badge> : null}
+          {d.active && d.autoRoutes ? <Badge tone="green">Giri automatici</Badge> : null}
           {!d.active ? <Badge tone="slate">Inattivo</Badge> : null}
         </div>
       ),
