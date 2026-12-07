@@ -13,6 +13,19 @@ body {
   background-repeat: no-repeat;
 }
 
+/* Stampa (fogli di viaggio): A4, sfondo bianco, colori fedeli. */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 /* Stili base per input/select riutilizzabili nelle form */
 @layer components {
   .field-input {

@@ -22,7 +22,7 @@ export default async function RootLayout({
         <div className="flex min-h-screen">
           <Sidebar userEmail={userEmail} branch={branch} />
           <main className="flex-1 overflow-x-hidden">
-            <div className="mx-auto max-w-7xl p-6">{children}</div>
+            <div className="mx-auto max-w-7xl p-6 print:max-w-none print:p-0">{children}</div>
           </main>
         </div>
       </body>

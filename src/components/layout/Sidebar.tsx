@@ -101,7 +101,7 @@ export function Sidebar({ userEmail, branch }: { userEmail?: string; branch?: Br
   }
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-brand-950 bg-brand-900 text-white">
+    <aside className="flex w-56 shrink-0 flex-col print:hidden border-r border-brand-950 bg-brand-900 text-white">
       <div className="border-b border-white/10 px-3 pb-3 pt-3">
         <div className="rounded-md bg-white px-2 py-2">
           <Logo className="w-full" />

@@ -39,6 +39,14 @@ export default async function GiriPage({
         >
           Export lista scarichi
         </a>
+        <Link
+          href={`/giri/stampa?date=${selectedDate}`}
+          target="_blank"
+          className="btn-secondary"
+          title="Fogli di viaggio di tutti i giri con fermate, uno per pagina"
+        >
+          Stampa giri
+        </Link>
         <Link href={`/giri/nuovo?date=${selectedDate}`} className="btn-primary">
           Nuovo giro
         </Link>
