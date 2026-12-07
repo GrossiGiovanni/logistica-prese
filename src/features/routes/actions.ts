@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireBranchId } from "@/lib/branch";
 import { routeSchema, parseForm, type ActionResult } from "@/lib/validations";
 import { computeRouteKm } from "@/lib/distance";
+import { warehouseForBranch } from "@/lib/warehouse-db";
 import { routeEditableData } from "./route-data";
 
 function revalidateRoutes(routeId?: string) {
@@ -47,7 +48,9 @@ export async function recalcRouteKm(routeId: string): Promise<void> {
     const addresses = stops
       .map((s) => s.pickup?.address ?? s.reso?.address)
       .filter((a): a is NonNullable<typeof a> => a != null);
-    const result = await computeRouteKm(addresses);
+    // Partenza e rientro dal magazzino della filiale del giro.
+    const route = await prisma.route.findUnique({ where: { id: routeId }, select: { branchId: true } });
+    const result = await computeRouteKm(addresses, await warehouseForBranch(route?.branchId));
     if (result.km != null || result.reason === "no_stops") {
       await prisma.route.update({ where: { id: routeId }, data: { km: result.km } });
     }

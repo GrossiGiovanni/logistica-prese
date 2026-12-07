@@ -17,7 +17,8 @@ import {
   hasLoadData,
   routeWarningLabels,
 } from "@/lib/warnings";
-import { WAREHOUSE_COORDS, fetchRoutePolyline } from "@/lib/distance";
+import { fetchRoutePolyline } from "@/lib/distance";
+import { warehouseForBranch } from "@/lib/warehouse-db";
 import { timeWindowLabels, priorityLabels, routeShiftLabels, routeLabel } from "@/lib/labels";
 import { pickupOperationalStatus, pickupOperationalStatusLabels } from "@/lib/pickup-status";
 import { formatDateIt, tomorrowInputValue, parseDateOnly, toDateInputValue, safeDateInput } from "@/lib/dates";
@@ -77,9 +78,10 @@ export default async function PianificazionePlusPage({
 
   await ensureRecurringForDate(selectedDate);
 
-  const [unassignedRaw, routesRaw] = await Promise.all([
+  const [unassignedRaw, routesRaw, warehouse] = await Promise.all([
     listUnassignedPickups(branchId, selectedDate),
     listRoutes(branchId, selectedDate),
+    warehouseForBranch(branchId),
   ]);
 
   // Percorsi (polyline) dei giri con fermate, in parallelo.
@@ -88,7 +90,7 @@ export default async function PianificazionePlusPage({
       const addresses = r.stops
         .map((s) => s.pickup?.address ?? s.reso?.address)
         .filter((a): a is NonNullable<typeof a> => a != null);
-      return addresses.length > 0 ? fetchRoutePolyline(addresses) : Promise.resolve(null);
+      return addresses.length > 0 ? fetchRoutePolyline(addresses, warehouse) : Promise.resolve(null);
     }),
   );
 
@@ -134,7 +136,7 @@ export default async function PianificazionePlusPage({
       </PageHeader>
 
       <PlusBoard
-        warehouse={WAREHOUSE_COORDS}
+        warehouse={warehouse.coords}
         unassigned={unassigned}
         routes={routes}
         date={selectedDate}

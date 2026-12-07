@@ -2,7 +2,6 @@
 // Modulo puro (nessuna dipendenza server): usabile sia lato server sia client.
 
 import type { TimeWindow, RouteShift } from "@prisma/client";
-import { WAREHOUSE_ADDRESS } from "@/lib/distance";
 import { timeWindowLabels, routeLabel } from "@/lib/labels";
 import { formatDateIt } from "@/lib/dates";
 
@@ -45,13 +44,13 @@ export function isValidWhatsappNumber(phone: string | null | undefined): boolean
 }
 
 /** Testo del messaggio da inviare all'autista (solo testo, niente emoji). */
-export function buildWhatsappMessage(route: WhatsappRoute): string {
+export function buildWhatsappMessage(route: WhatsappRoute, warehouseAddress: string): string {
   const lines: string[] = [];
   lines.push(`*${routeLabel(route)}*`);
   lines.push(`Data: ${formatDateIt(route.routeDate)}`);
   if (route.vehicle) lines.push(`Mezzo: ${route.vehicle.name}`);
   if (route.km != null) lines.push(`Km totali: ${route.km} km`);
-  lines.push(`Partenza: ${WAREHOUSE_ADDRESS}`);
+  lines.push(`Partenza: ${warehouseAddress}`);
   lines.push("");
   lines.push(`FERMATE (${route.stops.length}):`);
 
@@ -86,6 +85,6 @@ export function buildWhatsappMessage(route: WhatsappRoute): string {
   });
 
   lines.push("");
-  lines.push(`Rientro: ${WAREHOUSE_ADDRESS}`);
+  lines.push(`Rientro: ${warehouseAddress}`);
   return lines.join("\n");
 }

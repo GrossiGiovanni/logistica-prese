@@ -35,6 +35,7 @@ import {
   whatsappDigits,
 } from "@/features/routes/whatsapp-message";
 import { getPianFilters, getOpDate } from "@/lib/persisted-filters";
+import { warehouseForBranch } from "@/lib/warehouse-db";
 import type { TimeWindow, Priority } from "@prisma/client";
 
 
@@ -53,7 +54,7 @@ export default async function PianificazionePage({
   // automatici: l'operatore li crea manualmente.
   await ensureRecurringForDate(selectedDate);
 
-  const [{ routes, kpi }, unassigned, resi] = await Promise.all([
+  const [{ routes, kpi }, unassigned, resi, warehouse] = await Promise.all([
     getDailyStats(branchId, selectedDate),
     listUnassignedPickups(branchId, selectedDate, {
       search: q || undefined,
@@ -69,6 +70,7 @@ export default async function PianificazionePage({
       },
       orderBy: { createdAt: "asc" },
     }),
+    warehouseForBranch(branchId),
   ]);
 
   // Costi della giornata ripartiti (stessa logica di Home e report mensile).
@@ -231,7 +233,7 @@ export default async function PianificazionePage({
                             <WhatsAppButton
                               routeId={r.id}
                               digits={whatsappDigits(r.driver.phone)}
-                              message={buildWhatsappMessage(r)}
+                              message={buildWhatsappMessage(r, warehouse.address)}
                               compact
                             />
                           ) : (

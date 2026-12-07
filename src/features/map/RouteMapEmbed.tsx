@@ -1,18 +1,19 @@
 // Widget mappa del giro: mostra il percorso su strada
-//   magazzino → fermate (nell'ordine) → magazzino
+//   magazzino della filiale → fermate (nell'ordine) → magazzino
 // tramite Google Maps Embed API (iframe, gratuita).
 // Richiede NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (chiave "browser" con Maps Embed API
 // abilitata e restrizione per referrer HTTP). È un componente server: costruisce
 // solo l'URL dell'iframe, nessun JavaScript lato client.
 
-import { WAREHOUSE_PARAM } from "@/lib/distance";
-
 export function RouteMapEmbed({
   stopAddresses,
   apiKey,
+  warehouse,
 }: {
   stopAddresses: string[];
   apiKey: string;
+  /** Partenza/arrivo: coordinate "lat,lng" del magazzino della filiale. */
+  warehouse: string;
 }) {
   if (!apiKey) {
     return (
@@ -32,8 +33,8 @@ export function RouteMapEmbed({
 
   const params = new URLSearchParams({
     key: apiKey,
-    origin: WAREHOUSE_PARAM,
-    destination: WAREHOUSE_PARAM,
+    origin: warehouse,
+    destination: warehouse,
     mode: "driving",
     units: "metric",
   });

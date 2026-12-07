@@ -1,5 +1,5 @@
 // Calcolo dei KM di un giro su strada reale tramite Google Directions API.
-// Il giro parte e termina sempre dal magazzino:
+// Il giro parte e termina sempre dal magazzino DELLA SUA FILIALE (src/lib/warehouse.ts):
 //   magazzino -> 1ª presa -> ... -> ultima presa -> magazzino
 // seguendo l'ordine delle fermate (nessuna ottimizzazione: l'ordine è deciso
 // dall'operatore). Richiede GOOGLE_MAPS_API_KEY (Directions API abilitata).
@@ -9,12 +9,7 @@
 // gli indirizzi non ancora geocodificati. Così i km salvati, il percorso in
 // mappa e Google Maps partono dagli stessi punti.
 
-// Indirizzo del magazzino (partenza/arrivo di ogni giro). Modificabile qui.
-export const WAREHOUSE_ADDRESS = "Via Ticino 33, 20098 San Giuliano Milanese MI, Italia";
-// Coordinate del magazzino (geocodificate una tantum dall'indirizzo sopra).
-export const WAREHOUSE_COORDS = { lat: 45.3839047, lng: 9.2535401 };
-// Parametro origine/destinazione per le API Google (coordinate precise).
-export const WAREHOUSE_PARAM = `${WAREHOUSE_COORDS.lat},${WAREHOUSE_COORDS.lng}`;
+import { warehouseParam, type Warehouse } from "./warehouse";
 
 type AddressParts = {
   street: string;
@@ -47,10 +42,10 @@ export type RouteKmResult =
   | { km: number; reason: null }
   | { km: null; reason: "no_key" | "no_stops" | "api_error" };
 
-function directionsUrl(points: RoutePoint[], apiKey: string): URL {
+function directionsUrl(points: RoutePoint[], apiKey: string, warehouse: Warehouse): URL {
   const url = new URL("https://maps.googleapis.com/maps/api/directions/json");
-  url.searchParams.set("origin", WAREHOUSE_PARAM);
-  url.searchParams.set("destination", WAREHOUSE_PARAM);
+  url.searchParams.set("origin", warehouseParam(warehouse));
+  url.searchParams.set("destination", warehouseParam(warehouse));
   url.searchParams.set("waypoints", points.map(pointParam).join("|"));
   url.searchParams.set("mode", "driving");
   url.searchParams.set("region", "it");
@@ -63,14 +58,14 @@ function directionsUrl(points: RoutePoint[], apiKey: string): URL {
  * Best-effort: non lancia mai; in caso di errore/chiave assente restituisce km=null
  * con il motivo, così l'operazione chiamante (assegna/rimuovi/riordina) non fallisce.
  */
-export async function computeRouteKm(points: RoutePoint[]): Promise<RouteKmResult> {
+export async function computeRouteKm(points: RoutePoint[], warehouse: Warehouse): Promise<RouteKmResult> {
   if (points.length === 0) return { km: null, reason: "no_stops" };
 
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) return { km: null, reason: "no_key" };
 
   try {
-    const res = await fetch(directionsUrl(points, apiKey), { cache: "no-store" });
+    const res = await fetch(directionsUrl(points, apiKey, warehouse), { cache: "no-store" });
     if (!res.ok) {
       console.warn(`[distance] HTTP ${res.status}`);
       return { km: null, reason: "api_error" };
@@ -99,13 +94,13 @@ export async function computeRouteKm(points: RoutePoint[]): Promise<RouteKmResul
  * Polyline (codificata) del percorso magazzino → fermate → magazzino, per il
  * disegno del giro su mappa. Best-effort: null se chiave assente o errore.
  */
-export async function fetchRoutePolyline(points: RoutePoint[]): Promise<string | null> {
+export async function fetchRoutePolyline(points: RoutePoint[], warehouse: Warehouse): Promise<string | null> {
   if (points.length === 0) return null;
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) return null;
 
   try {
-    const res = await fetch(directionsUrl(points, apiKey), { cache: "no-store" });
+    const res = await fetch(directionsUrl(points, apiKey, warehouse), { cache: "no-store" });
     if (!res.ok) return null;
     const data = (await res.json()) as {
       status: string;

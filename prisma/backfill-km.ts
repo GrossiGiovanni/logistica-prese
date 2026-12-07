@@ -4,6 +4,7 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { computeRouteKm } from "../src/lib/distance";
+import { warehouseForBranchCode } from "../src/lib/warehouse";
 
 const prisma = new PrismaClient();
 
@@ -11,6 +12,7 @@ async function main() {
   const routes = await prisma.route.findMany({
     include: {
       vehicle: { select: { name: true } },
+      branch: { select: { code: true } },
       stops: {
         orderBy: { sequence: "asc" },
         include: { pickup: { include: { address: true } }, reso: { include: { address: true } } },
@@ -23,7 +25,7 @@ async function main() {
     const addresses = r.stops
       .map((s) => s.pickup?.address ?? s.reso?.address)
       .filter((a): a is NonNullable<typeof a> => a != null);
-    const result = await computeRouteKm(addresses);
+    const result = await computeRouteKm(addresses, warehouseForBranchCode(r.branch?.code));
     if (result.km != null) {
       await prisma.route.update({ where: { id: r.id }, data: { km: result.km } });
       console.log(`  ${r.vehicle?.name ?? "-"}: ${result.km} km`);

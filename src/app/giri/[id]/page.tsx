@@ -31,6 +31,8 @@ import {
 } from "@/lib/warnings";
 import { routeTotalCost, formatEuro } from "@/lib/costs";
 import { pointParam } from "@/lib/distance";
+import { warehouseParam } from "@/lib/warehouse";
+import { warehouseForBranch } from "@/lib/warehouse-db";
 import { RouteMapEmbed } from "@/features/map/RouteMapEmbed";
 import { WhatsAppButton } from "@/features/routes/WhatsAppButton";
 import {
@@ -56,11 +58,12 @@ export default async function GiroDettaglioPage({
   if (!route) notFound();
 
   const dateStr = toDateInputValue(route.routeDate);
-  const [unassigned, activeDrivers, activeVehicles, dayRoutes] = await Promise.all([
+  const [unassigned, activeDrivers, activeVehicles, dayRoutes, warehouse] = await Promise.all([
     listUnassignedPickups(branchId, dateStr, { search: q || undefined }),
     listActiveDrivers(branchId),
     listActiveVehicles(branchId),
     listDayRoutesForWarnings(branchId, route.routeDate),
+    warehouseForBranch(branchId),
   ]);
 
   // Includi sempre autista/mezzo già assegnati tra le opzioni (anche se inattivi),
@@ -170,7 +173,7 @@ export default async function GiroDettaglioPage({
             <WhatsAppButton
               routeId={route.id}
               digits={whatsappDigits(route.driver?.phone)}
-              message={buildWhatsappMessage(route)}
+              message={buildWhatsappMessage(route, warehouse.address)}
             />
           ) : (
             <span className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
@@ -187,7 +190,7 @@ export default async function GiroDettaglioPage({
 
       <section className="mb-6">
         <h2 className="mb-2 text-base font-semibold text-slate-900">Percorso del giro</h2>
-        <RouteMapEmbed stopAddresses={stopAddresses} apiKey={mapsApiKey} />
+        <RouteMapEmbed stopAddresses={stopAddresses} apiKey={mapsApiKey} warehouse={warehouseParam(warehouse)} />
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
