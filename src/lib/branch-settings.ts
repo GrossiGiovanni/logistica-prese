@@ -6,15 +6,18 @@ export type BranchSettings = {
   driverSeesInternalNotes: boolean;
   /** Prese fisse (ricorrenti) generate in automatico all'apertura della pianificazione. */
   recurringPickups: boolean;
+  /** Costi visibili (Rama, Omar, Industriale, noli, costo giri) in schermate ed export. */
+  showCosts: boolean;
 };
 
-const DEFAULTS: BranchSettings = { driverSeesInternalNotes: false, recurringPickups: false };
+const DEFAULTS: BranchSettings = { driverSeesInternalNotes: false, recurringPickups: false, showCosts: true };
 
 // Torino scrive le indicazioni operative per l'autista nelle note interne
 // (a Milano contengono solo il riferimento all'import AS400) e ha prese fisse
 // giornaliere (es. Monge), mentre Milano riceve tutte le prese dall'AS400.
+// A Torino i costi (Rama/Omar/Industriale) per ora non servono: nascosti.
 const BY_CODE: Record<string, Partial<BranchSettings>> = {
-  TO: { driverSeesInternalNotes: true, recurringPickups: true },
+  TO: { driverSeesInternalNotes: true, recurringPickups: true, showCosts: false },
 };
 
 export function branchSettings(code: string | null | undefined): BranchSettings {

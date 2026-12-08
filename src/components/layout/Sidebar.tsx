@@ -102,7 +102,16 @@ function navFor(code: string | undefined): NavItem[] {
   );
 }
 
-export function Sidebar({ userEmail, branch }: { userEmail?: string; branch?: BranchInfo | null }) {
+export function Sidebar({
+  userEmail,
+  branch,
+  canSwitchBranch = true,
+}: {
+  userEmail?: string;
+  branch?: BranchInfo | null;
+  /** False per chi è abilitato a una sola filiale: niente "Cambia filiale". */
+  canSwitchBranch?: boolean;
+}) {
   const pathname = usePathname();
 
   // Niente sidebar nella pagina di login, nella scelta filiale e nel cambio password.
@@ -128,15 +137,17 @@ export function Sidebar({ userEmail, branch }: { userEmail?: string; branch?: Br
               <div className="text-[10px] font-medium uppercase tracking-wide text-brand-200">Filiale</div>
               <div className="truncate text-sm font-semibold text-white">{branch.name}</div>
             </div>
-            <form action={switchBranch}>
-              <button
-                type="submit"
-                className="rounded-md px-2 py-1 text-xs font-medium text-white transition hover:bg-white/15"
-                title="Cambia filiale"
-              >
-                Cambia
-              </button>
-            </form>
+            {canSwitchBranch ? (
+              <form action={switchBranch}>
+                <button
+                  type="submit"
+                  className="rounded-md px-2 py-1 text-xs font-medium text-white transition hover:bg-white/15"
+                  title="Cambia filiale"
+                >
+                  Cambia
+                </button>
+              </form>
+            ) : null}
           </div>
         </div>
       ) : null}

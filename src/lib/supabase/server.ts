@@ -1,6 +1,7 @@
 // Client Supabase lato server (Server Components / Server Actions).
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -26,9 +27,14 @@ export async function createClient() {
   );
 }
 
-/** Email dell'utente loggato, o undefined (anche se Supabase non è configurato). */
-export async function getCurrentUserEmail(): Promise<string | undefined> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+/** Autenticazione Supabase configurata (in locale, senza chiavi, no). */
+export function isAuthConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+}
+
+/** Email dell'utente loggato, o undefined (anche se Supabase non è configurato). Una sola chiamata per richiesta. */
+export const getCurrentUserEmail = cache(async (): Promise<string | undefined> => {
+  if (!isAuthConfigured()) {
     return undefined;
   }
   try {
@@ -38,4 +44,4 @@ export async function getCurrentUserEmail(): Promise<string | undefined> {
   } catch {
     return undefined;
   }
-}
+});

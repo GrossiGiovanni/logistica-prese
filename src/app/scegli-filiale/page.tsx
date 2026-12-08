@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Logo } from "@/components/layout/Logo";
 import { listBranches } from "@/lib/branch";
 import { selectBranch } from "@/features/branch/actions";
@@ -5,7 +6,9 @@ import { selectBranch } from "@/features/branch/actions";
 export const dynamic = "force-dynamic";
 
 export default async function ScegliFilialePage() {
+  // Solo le filiali consentite all'utente; con una sola si apre direttamente.
   const branches = await listBranches();
+  if (branches.length === 1) redirect("/scegli-filiale/apri");
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center">
@@ -33,7 +36,7 @@ export default async function ScegliFilialePage() {
           ))}
           {branches.length === 0 ? (
             <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-              Nessuna filiale attiva configurata.
+              Il tuo utente non è abilitato a nessuna filiale. Contatta l'amministratore.
             </div>
           ) : null}
         </div>

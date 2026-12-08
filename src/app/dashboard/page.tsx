@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/ui/KpiCard";
 import { CostBreakdownCards } from "@/components/ui/CostBreakdownCards";
-import { requireBranchId } from "@/lib/branch";
+import { requireBranch } from "@/lib/branch";
+import { branchSettings } from "@/lib/branch-settings";
 import { getMonthlyStats } from "@/features/reports/monthly";
 import { formatEuro } from "@/lib/costs";
 import { todayInputValue } from "@/lib/dates";
@@ -17,8 +18,10 @@ export default async function DashboardPage({
   searchParams: Promise<{ month?: string }>;
 }) {
   const { month } = await searchParams;
-  const branchId = await requireBranchId();
-  const stats = await getMonthlyStats(branchId, month);
+  const branch = await requireBranch();
+  // Costi nascosti dove non servono (oggi Torino): src/lib/branch-settings.ts
+  const { showCosts } = branchSettings(branch.code);
+  const stats = await getMonthlyStats(branch.id, month);
   const today = todayInputValue();
 
   const volLabel = (v: number) => `${nf1.format(Math.round(v * 10) / 10)} m³`;
@@ -65,8 +68,12 @@ export default async function DashboardPage({
       </KpiGrid>
 
       {/* Costi del mese, separati per voce */}
-      <h2 className="mb-2 mt-8 text-base font-semibold text-slate-900">Costi del mese (fino a oggi)</h2>
-      <CostBreakdownCards costs={stats.costs} draftCost={stats.draftCost} />
+      {showCosts ? (
+        <>
+          <h2 className="mb-2 mt-8 text-base font-semibold text-slate-900">Costi del mese (fino a oggi)</h2>
+          <CostBreakdownCards costs={stats.costs} draftCost={stats.draftCost} />
+        </>
+      ) : null}
 
       {/* Classifiche + forecast */}
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -127,16 +134,20 @@ export default async function DashboardPage({
               <dt className="text-slate-500">Volume tassabile previsto</dt>
               <dd className="font-semibold text-slate-800">{volLabel(stats.projectedVolume)}</dd>
             </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Costo raccolta previsto</dt>
-              <dd className="font-semibold text-brand-700">
-                {eur(stats.projectedCosts.raccolta)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Costo totale previsto</dt>
-              <dd className="font-semibold text-slate-800">{eur(stats.projectedCosts.total)}</dd>
-            </div>
+            {showCosts ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Costo raccolta previsto</dt>
+                  <dd className="font-semibold text-brand-700">
+                    {eur(stats.projectedCosts.raccolta)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Costo totale previsto</dt>
+                  <dd className="font-semibold text-slate-800">{eur(stats.projectedCosts.total)}</dd>
+                </div>
+              </>
+            ) : null}
           </dl>
           {stats.workdaysRemaining > 0 ? (
             <div className="mt-2 text-xs text-slate-400">

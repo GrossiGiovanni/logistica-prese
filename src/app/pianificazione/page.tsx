@@ -121,7 +121,9 @@ export default async function PianificazionePage({
 
       {/* Costi della giornata per voce (giri confermati; le bozze a parte) */}
       <div className="mt-3">
-        <CostBreakdownCards costs={costs} totalLabel="Costo totale giornata" draftCost={costs.draftCost} />
+        {settings.showCosts ? (
+          <CostBreakdownCards costs={costs} totalLabel="Costo totale giornata" draftCost={costs.draftCost} />
+        ) : null}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -239,7 +241,7 @@ export default async function PianificazionePage({
                           {r.km != null ? ` · ${r.km} km` : ""}
                           {r.departureTime ? ` · partenza ${r.departureTime}` : ""}
                           {r.trailerPlate ? ` · semirim. ${r.trailerPlate}` : ""}
-                          {routeTotalCost(r) != null ? ` · ${formatEuro(routeTotalCost(r))}` : ""}
+                          {settings.showCosts && routeTotalCost(r) != null ? ` · ${formatEuro(routeTotalCost(r))}` : ""}
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RouteStatusBadge, PickupStatusBadge } from "@/components/badges/StatusBadge";
 import { prisma } from "@/lib/db";
-import { requireBranchId } from "@/lib/branch";
+import { requireBranch } from "@/lib/branch";
+import { branchSettings } from "@/lib/branch-settings";
 import { routeTotalPallets } from "@/lib/warnings";
 import { routeTotalCost, formatEuro } from "@/lib/costs";
 import { routeLabel, routeShiftLabels } from "@/lib/labels";
@@ -18,7 +19,10 @@ export default async function StoricoPage({
   searchParams: Promise<{ from?: string; to?: string; driverId?: string; customerId?: string; vehicleId?: string }>;
 }) {
   const sp = await searchParams;
-  const branchId = await requireBranchId();
+  const branch = await requireBranch();
+  const branchId = branch.id;
+  // Costi nascosti dove non servono (oggi Torino): src/lib/branch-settings.ts
+  const { showCosts } = branchSettings(branch.code);
   // Default: ultimi 7 giorni.
   const from = sp.from && isValidDateInput(sp.from) ? sp.from : addDaysInput(todayInputValue(), -7);
   const to = sp.to && isValidDateInput(sp.to) ? sp.to : todayInputValue();
@@ -130,7 +134,7 @@ export default async function StoricoPage({
         {/* GIRI */}
         <section>
           <h2 className="mb-2 text-base font-semibold text-slate-900">
-            Giri ({allRoutes.length}) · {Math.round(totKm)} km · {formatEuro(totCost)}
+            Giri ({allRoutes.length}) · {Math.round(totKm)} km{showCosts ? ` · ${formatEuro(totCost)}` : ""}
           </h2>
           {allRoutes.length > routes.length ? (
             <p className="mb-2 text-xs text-slate-500">
@@ -154,7 +158,7 @@ export default async function StoricoPage({
                     <div className="text-xs text-slate-500">
                       {routeShiftLabels[r.shift]} · {r.stops.length} prese · {routeTotalPallets(r)} plt
                       {r.km != null ? ` · ${r.km} km` : ""}
-                      {routeTotalCost(r) != null ? ` · ${formatEuro(routeTotalCost(r))}` : ""}
+                      {showCosts && routeTotalCost(r) != null ? ` · ${formatEuro(routeTotalCost(r))}` : ""}
                     </div>
                   </div>
                   <Link href={`/giri/${r.id}`} className="btn-secondary shrink-0">Apri</Link>

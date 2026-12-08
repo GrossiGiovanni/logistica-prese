@@ -3,12 +3,12 @@ import { branchSettings, pickupDriverNotes } from "./branch-settings";
 
 describe("branchSettings", () => {
   it("Torino: note interne agli autisti e prese fisse attive", () => {
-    expect(branchSettings("TO")).toEqual({ driverSeesInternalNotes: true, recurringPickups: true });
+    expect(branchSettings("TO")).toEqual({ driverSeesInternalNotes: true, recurringPickups: true, showCosts: false });
     expect(branchSettings("to").recurringPickups).toBe(true);
   });
   it("Milano e filiali sconosciute: comportamento invariato", () => {
-    expect(branchSettings("MI")).toEqual({ driverSeesInternalNotes: false, recurringPickups: false });
-    expect(branchSettings(null)).toEqual({ driverSeesInternalNotes: false, recurringPickups: false });
+    expect(branchSettings("MI")).toEqual({ driverSeesInternalNotes: false, recurringPickups: false, showCosts: true });
+    expect(branchSettings(null)).toEqual({ driverSeesInternalNotes: false, recurringPickups: false, showCosts: true });
   });
 });
 

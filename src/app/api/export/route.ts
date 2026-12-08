@@ -23,7 +23,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
-import { getCurrentBranchId } from "@/lib/branch";
+import { getCurrentBranch } from "@/lib/branch";
+import { branchSettings } from "@/lib/branch-settings";
 import { routeInclude } from "@/features/routes/queries";
 import {
   routeTotalPallets,
@@ -48,10 +49,14 @@ function styleHeader(ws: ExcelJS.Worksheet): void {
 }
 
 export async function GET(request: NextRequest) {
-  const branchId = await getCurrentBranchId();
-  if (!branchId) {
+  // Filiale VERIFICATA (esistente, attiva e consentita all'utente), non il
+  // semplice cookie: un utente non può esportare i dati di un'altra filiale.
+  const currentBranch = await getCurrentBranch();
+  if (!currentBranch) {
     return new NextResponse("Nessuna filiale selezionata.", { status: 400 });
   }
+  const branchId = currentBranch.id;
+  const { showCosts } = branchSettings(currentBranch.code);
   const sp = request.nextUrl.searchParams;
   const rawType = sp.get("type");
   const type =
@@ -61,8 +66,7 @@ export async function GET(request: NextRequest) {
   const range = { gte: parseDateOnly(from), lte: parseDateOnly(to) };
   let fileName = `${type}_${from}_${to}.xlsx`;
 
-  const branch = await prisma.branch.findUnique({ where: { id: branchId }, select: { name: true } });
-  const branchName = branch?.name ?? "—";
+  const branchName = currentBranch.name;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Logistica Prese — Eurosarda";
@@ -218,7 +222,7 @@ export async function GET(request: NextRequest) {
       { header: "Peso (kg)", key: "kg", width: 10 },
       { header: "Volume (m³)", key: "mc", width: 12 },
       { header: "Km", key: "km", width: 8 },
-      { header: "Costo (€)", key: "cost", width: 10 },
+      ...(showCosts ? [{ header: "Costo (€)", key: "cost", width: 10 }] : []),
       { header: "Stato", key: "status", width: 12 },
     ];
     for (const r of routes) {
@@ -238,7 +242,7 @@ export async function GET(request: NextRequest) {
         kg: Math.round(routeTotalWeight(r)),
         mc: Math.round(routeTotalVolume(r) * 10) / 10,
         km: r.km ?? "",
-        cost: routeTotalCost(r) ?? "",
+        ...(showCosts ? { cost: routeTotalCost(r) ?? "" } : {}),
         status: routeStatusLabels[r.status],
       });
     }
@@ -342,98 +346,101 @@ export async function GET(request: NextRequest) {
     formatDateColumns(wsResi, ["date"]);
     styleHeader(wsResi);
 
-    // ---- Foglio 4: Costi e km (giri + noli dei carichi) -----------------
-    const wsCosts = wb.addWorksheet("Costi e km");
-    wsCosts.columns = [
-      { header: "Data", key: "date", width: 12 },
-      { header: "Filiale", key: "branch", width: 12 },
-      { header: "Tipo", key: "kind", width: 22 },
-      { header: "Descrizione", key: "desc", width: 34 },
-      { header: "Autista", key: "driver", width: 16 },
-      { header: "Azienda / Vettore", key: "company", width: 20 },
-      { header: "Mezzo", key: "vehicle", width: 18 },
-      { header: "Km", key: "km", width: 8 },
-      { header: "Costo (€)", key: "cost", width: 10 },
-    ];
-    // Righe unificate, ordinate per data: facile sommare per giornata, tipo o
-    // azienda con un filtro/pivot in Excel. I giri in bozza sono elencati ma
-    // esclusi dal totale (come in Home e nei report).
-    type CostEntry = {
-      date: Date;
-      kind: string;
-      desc: string;
-      driver: string;
-      company: string;
-      vehicle: string;
-      km: number | null;
-      cost: number | null;
-      counted: boolean;
-    };
-    const entries: CostEntry[] = [
-      ...routes.map((r) => ({
-        date: r.routeDate,
-        kind: r.status === "CONFIRMED" ? "Giro (ritiri)" : "Giro in bozza (escluso)",
-        desc: routeLabel(r),
-        driver: r.driver?.name ?? "",
-        company: companyOf(r),
-        vehicle: r.vehicle?.name ?? "",
-        km: r.km ?? null,
-        cost: routeTotalCost(r) ?? null,
-        counted: r.status === "CONFIRMED",
-      })),
-      ...carichi.map((c) => ({
-        date: c.loadDate,
-        kind: isIndustrialCarico(c) ? "Trazione industriale" : "Nolo esterno",
-        desc: [c.destination, c.notes].filter(Boolean).join(" · ") || "Carico",
-        driver: c.driver?.name ?? "",
-        company: c.carrier,
-        vehicle: c.plate ?? "",
-        km: null,
-        cost: c.nolo ?? null,
-        counted: true,
-      })),
-    ].sort((a, b) => a.date.getTime() - b.date.getTime());
+    // Fogli 4 e 5 (costi) solo dove i costi sono visibili (non a Torino).
+    if (showCosts) {
+      // ---- Foglio 4: Costi e km (giri + noli dei carichi) -----------------
+      const wsCosts = wb.addWorksheet("Costi e km");
+      wsCosts.columns = [
+        { header: "Data", key: "date", width: 12 },
+        { header: "Filiale", key: "branch", width: 12 },
+        { header: "Tipo", key: "kind", width: 22 },
+        { header: "Descrizione", key: "desc", width: 34 },
+        { header: "Autista", key: "driver", width: 16 },
+        { header: "Azienda / Vettore", key: "company", width: 20 },
+        { header: "Mezzo", key: "vehicle", width: 18 },
+        { header: "Km", key: "km", width: 8 },
+        { header: "Costo (€)", key: "cost", width: 10 },
+      ];
+      // Righe unificate, ordinate per data: facile sommare per giornata, tipo o
+      // azienda con un filtro/pivot in Excel. I giri in bozza sono elencati ma
+      // esclusi dal totale (come in Home e nei report).
+      type CostEntry = {
+        date: Date;
+        kind: string;
+        desc: string;
+        driver: string;
+        company: string;
+        vehicle: string;
+        km: number | null;
+        cost: number | null;
+        counted: boolean;
+      };
+      const entries: CostEntry[] = [
+        ...routes.map((r) => ({
+          date: r.routeDate,
+          kind: r.status === "CONFIRMED" ? "Giro (ritiri)" : "Giro in bozza (escluso)",
+          desc: routeLabel(r),
+          driver: r.driver?.name ?? "",
+          company: companyOf(r),
+          vehicle: r.vehicle?.name ?? "",
+          km: r.km ?? null,
+          cost: routeTotalCost(r) ?? null,
+          counted: r.status === "CONFIRMED",
+        })),
+        ...carichi.map((c) => ({
+          date: c.loadDate,
+          kind: isIndustrialCarico(c) ? "Trazione industriale" : "Nolo esterno",
+          desc: [c.destination, c.notes].filter(Boolean).join(" · ") || "Carico",
+          driver: c.driver?.name ?? "",
+          company: c.carrier,
+          vehicle: c.plate ?? "",
+          km: null,
+          cost: c.nolo ?? null,
+          counted: true,
+        })),
+      ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
-    let totKm = 0;
-    let totCost = 0;
-    for (const e of entries) {
-      if (e.counted) {
-        totKm += e.km ?? 0;
-        totCost += e.cost ?? 0;
+      let totKm = 0;
+      let totCost = 0;
+      for (const e of entries) {
+        if (e.counted) {
+          totKm += e.km ?? 0;
+          totCost += e.cost ?? 0;
+        }
+        const { counted: _counted, ...row } = e;
+        wsCosts.addRow({ ...row, date: excelDate(e.date), branch: branchName, km: e.km ?? "", cost: e.cost ?? "" });
       }
-      const { counted: _counted, ...row } = e;
-      wsCosts.addRow({ ...row, date: excelDate(e.date), branch: branchName, km: e.km ?? "", cost: e.cost ?? "" });
-    }
-    const totalRow = wsCosts.addRow({
-      desc: "TOTALE (giri confermati + carichi)",
-      km: Math.round(totKm * 10) / 10,
-      cost: Math.round(totCost * 100) / 100,
-    });
-    totalRow.font = { bold: true };
-    formatDateColumns(wsCosts, ["date"]);
-    styleHeader(wsCosts);
+      const totalRow = wsCosts.addRow({
+        desc: "TOTALE (giri confermati + carichi)",
+        km: Math.round(totKm * 10) / 10,
+        cost: Math.round(totCost * 100) / 100,
+      });
+      totalRow.font = { bold: true };
+      formatDateColumns(wsCosts, ["date"]);
+      styleHeader(wsCosts);
 
-    // ---- Foglio 5: Riepilogo costi (stessa ripartizione di Home e report) --
-    const costs = computeCostBreakdown({ routes, carichi });
-    const wsRecap = wb.addWorksheet("Riepilogo costi");
-    wsRecap.columns = [
-      { header: "Voce", key: "label", width: 30 },
-      { header: "Costo (€)", key: "value", width: 14 },
-      { header: "Dettaglio", key: "hint", width: 50 },
-    ];
-    const round2 = (v: number) => Math.round(v * 100) / 100;
-    for (const l of costLines(costs)) wsRecap.addRow({ label: l.label, value: round2(l.value), hint: l.hint });
-    const recapTotal = wsRecap.addRow({
-      label: "COSTO TOTALE",
-      value: round2(costs.total),
-      hint: "Somma delle voci sopra (giri confermati + noli dei carichi)",
-    });
-    recapTotal.font = { bold: true };
-    wsRecap.addRow({});
-    wsRecap.addRow({ label: "Costo raccolta", value: round2(costs.raccolta), hint: "Rama + Omar + Industriale ritiri" });
-    wsRecap.addRow({ label: "di cui Industriale ritiri", value: round2(costs.industrialeRitiri), hint: "Giri autisti Eurosarda" });
-    wsRecap.addRow({ label: "Trazioni Eurosarda", value: round2(costs.trazioniIndustriali), hint: "Carichi Eurosarda, inclusi nel Costo Industriale" });
-    styleHeader(wsRecap);
+      // ---- Foglio 5: Riepilogo costi (stessa ripartizione di Home e report) --
+      const costs = computeCostBreakdown({ routes, carichi });
+      const wsRecap = wb.addWorksheet("Riepilogo costi");
+      wsRecap.columns = [
+        { header: "Voce", key: "label", width: 30 },
+        { header: "Costo (€)", key: "value", width: 14 },
+        { header: "Dettaglio", key: "hint", width: 50 },
+      ];
+      const round2 = (v: number) => Math.round(v * 100) / 100;
+      for (const l of costLines(costs)) wsRecap.addRow({ label: l.label, value: round2(l.value), hint: l.hint });
+      const recapTotal = wsRecap.addRow({
+        label: "COSTO TOTALE",
+        value: round2(costs.total),
+        hint: "Somma delle voci sopra (giri confermati + noli dei carichi)",
+      });
+      recapTotal.font = { bold: true };
+      wsRecap.addRow({});
+      wsRecap.addRow({ label: "Costo raccolta", value: round2(costs.raccolta), hint: "Rama + Omar + Industriale ritiri" });
+      wsRecap.addRow({ label: "di cui Industriale ritiri", value: round2(costs.industrialeRitiri), hint: "Giri autisti Eurosarda" });
+      wsRecap.addRow({ label: "Trazioni Eurosarda", value: round2(costs.trazioniIndustriali), hint: "Carichi Eurosarda, inclusi nel Costo Industriale" });
+      styleHeader(wsRecap);
+    }
   }
 
   const buffer = await wb.xlsx.writeBuffer();

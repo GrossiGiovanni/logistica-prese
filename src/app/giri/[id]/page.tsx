@@ -189,10 +189,12 @@ export default async function GiroDettaglioPage({
             </button>
           </form>
         </div>
-        <div>
-          <span className="text-slate-500">Costo stimato: </span>
-          <span className="font-semibold text-slate-900">{formatEuro(totalCost)}</span>
-        </div>
+        {settings.showCosts ? (
+          <div>
+            <span className="text-slate-500">Costo stimato: </span>
+            <span className="font-semibold text-slate-900">{formatEuro(totalCost)}</span>
+          </div>
+        ) : null}
       </div>
 
       {waEnabled ? (

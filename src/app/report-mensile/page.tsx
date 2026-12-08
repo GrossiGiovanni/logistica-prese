@@ -1,7 +1,8 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/ui/KpiCard";
 import { CostBreakdownCards } from "@/components/ui/CostBreakdownCards";
-import { requireBranchId } from "@/lib/branch";
+import { requireBranch } from "@/lib/branch";
+import { branchSettings } from "@/lib/branch-settings";
 import { getMonthlyStats } from "@/features/reports/monthly";
 import { formatEuro } from "@/lib/costs";
 import { formatDateIt, parseDateOnly } from "@/lib/dates";
@@ -16,8 +17,10 @@ export default async function ReportMensilePage({
   searchParams: Promise<{ month?: string }>;
 }) {
   const { month } = await searchParams;
-  const branchId = await requireBranchId();
-  const stats = await getMonthlyStats(branchId, month);
+  const branch = await requireBranch();
+  // Costi nascosti dove non servono (oggi Torino): src/lib/branch-settings.ts
+  const { showCosts } = branchSettings(branch.code);
+  const stats = await getMonthlyStats(branch.id, month);
 
   const volLabel = (v: number) => `${nf1.format(Math.round(v * 10) / 10)} m³`;
 
@@ -37,7 +40,7 @@ export default async function ReportMensilePage({
         Consuntivo fino a oggi ({formatDateIt(parseDateOnly(stats.today))}): solo giri confermati; le date
         future entrano solo nel forecast.
         {stats.draftRoutesCount > 0
-          ? ` Esclusi ${stats.draftRoutesCount} giri in bozza (${eur(stats.draftCost)}).`
+          ? ` Esclusi ${stats.draftRoutesCount} giri in bozza${showCosts ? ` (${eur(stats.draftCost)})` : ""}.`
           : ""}
       </p>
 
@@ -65,12 +68,16 @@ export default async function ReportMensilePage({
         <KpiCard label="Mezzi utilizzati / giorno" value={nf1.format(stats.avgVehiclesPerDay)} />
         <KpiCard label="Prese effettuate / giorno" value={nf1.format(stats.avgPickupsPerDay)} />
         <KpiCard label="Volume tassabile / giorno" value={volLabel(stats.avgVolumePerDay)} />
-        <KpiCard label="Costo medio / giorno" value={eur(stats.avgCostPerDay)} />
+        {showCosts ? <KpiCard label="Costo medio / giorno" value={eur(stats.avgCostPerDay)} /> : null}
       </KpiGrid>
 
       {/* Costi del mese per voce */}
-      <h2 className="mb-2 mt-8 text-base font-semibold text-slate-900">Costi del mese (consuntivo)</h2>
-      <CostBreakdownCards costs={stats.costs} draftCost={stats.draftCost} />
+      {showCosts ? (
+        <>
+          <h2 className="mb-2 mt-8 text-base font-semibold text-slate-900">Costi del mese (consuntivo)</h2>
+          <CostBreakdownCards costs={stats.costs} draftCost={stats.draftCost} />
+        </>
+      ) : null}
 
       {/* Forecast a fine mese */}
       <h2 className="mb-2 mt-8 text-base font-semibold text-slate-900">
@@ -94,27 +101,31 @@ export default async function ReportMensilePage({
           tone="blue"
           hint={`registrati ${volLabel(stats.volumeM3)}`}
         />
-        <KpiCard
-          label="Costo raccolta previsto"
-          value={eur(stats.projectedCosts.raccolta)}
-          tone="blue"
-          hint={`registrato ${eur(stats.costs.raccolta)}`}
-        />
-        <KpiCard
-          label="Trazioni Eurosarda previste"
-          value={eur(stats.projectedCosts.trazioniIndustriali)}
-          hint={`registrate ${eur(stats.costs.trazioniIndustriali)} · nel Costo Industriale`}
-        />
-        <KpiCard
-          label="Noli esterni previsti"
-          value={eur(stats.projectedCosts.noliEsterni)}
-          hint={`registrati ${eur(stats.costs.noliEsterni)}`}
-        />
-        <KpiCard
-          label="Costo totale previsto"
-          value={eur(stats.projectedCosts.total)}
-          hint={`registrato ${eur(stats.costs.total)}`}
-        />
+        {showCosts ? (
+          <>
+            <KpiCard
+              label="Costo raccolta previsto"
+              value={eur(stats.projectedCosts.raccolta)}
+              tone="blue"
+              hint={`registrato ${eur(stats.costs.raccolta)}`}
+            />
+            <KpiCard
+              label="Trazioni Eurosarda previste"
+              value={eur(stats.projectedCosts.trazioniIndustriali)}
+              hint={`registrate ${eur(stats.costs.trazioniIndustriali)} · nel Costo Industriale`}
+            />
+            <KpiCard
+              label="Noli esterni previsti"
+              value={eur(stats.projectedCosts.noliEsterni)}
+              hint={`registrati ${eur(stats.costs.noliEsterni)}`}
+            />
+            <KpiCard
+              label="Costo totale previsto"
+              value={eur(stats.projectedCosts.total)}
+              hint={`registrato ${eur(stats.costs.total)}`}
+            />
+          </>
+        ) : null}
         <KpiCard
           label="Giorni lavorativi mancanti"
           value={nf0.format(stats.workdaysRemaining)}
