@@ -53,7 +53,7 @@ export async function generateRecurringAction(formData: FormData): Promise<void>
     redirect(`${redirectTo}?genError=date`);
   }
 
-  const result = await generateRecurringPickups(date);
+  const result = await generateRecurringPickups(await requireBranchId(), date);
 
   revalidatePath("/prese");
   revalidatePath("/prese-fisse");

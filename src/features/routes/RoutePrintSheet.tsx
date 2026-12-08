@@ -19,15 +19,18 @@ export function RoutePrintSheet({
   route,
   warehouseAddress,
   branchName,
+  includeInternalNotes = false,
   pageBreak = false,
 }: {
   route: PrintRoute;
   warehouseAddress: string;
   branchName?: string;
+  /** Note interne delle prese anche sul foglio (impostazione di filiale). */
+  includeInternalNotes?: boolean;
   /** Salto pagina dopo il foglio (stampa di più giri). */
   pageBreak?: boolean;
 }) {
-  const rows = buildPrintStops(route.stops);
+  const rows = buildPrintStops(route.stops, { includeInternalNotes });
   const totalPallets = route.stops.reduce((sum, s) => sum + (s.pickup?.pallets ?? s.reso?.pallets ?? 0), 0);
   const vehicle = route.vehicle
     ? `${route.vehicle.name}${route.vehicle.plate && !route.vehicle.name.includes(route.vehicle.plate) ? ` (${route.vehicle.plate})` : ""}`
@@ -55,16 +58,23 @@ export function RoutePrintSheet({
       <section className="mb-3 grid grid-cols-4 gap-x-4 gap-y-2">
         <Info label="Autista" value={route.driver?.name ?? "Da assegnare"} />
         <Info label="Mezzo" value={vehicle} />
-        <Info label="Fermate" value={rows.length} />
+        <Info label="Semirimorchio" value={route.trailerPlate ?? "____________"} />
         <Info
-          label="Pallet"
-          value={`${totalPallets}${route.vehicle?.capacityPallets != null ? ` / ${route.vehicle.capacityPallets}` : ""}`}
+          label="Fermate · pallet"
+          value={`${rows.length} · ${totalPallets}${route.vehicle?.capacityPallets != null ? ` / ${route.vehicle.capacityPallets}` : ""} plt`}
         />
         <Info label="Partenza da" value={warehouseAddress} />
         <Info label="Ora partenza" value={route.departureTime ?? "____:____"} />
         <Info label="Ora rientro" value={route.returnTime ?? "____:____"} />
         <Info label="Km previsti" value={route.km != null ? `${route.km} km` : "—"} />
       </section>
+
+      {route.notes?.trim() ? (
+        <section className="mb-3 rounded border-2 border-slate-900 px-2 py-1.5">
+          <span className="font-bold">Note giro: </span>
+          <span className="whitespace-pre-line">{route.notes.trim()}</span>
+        </section>
+      ) : null}
 
       {rows.length === 0 ? (
         <p className="rounded border border-slate-300 p-4 text-center text-slate-500">
@@ -113,12 +123,6 @@ export function RoutePrintSheet({
             <span className="text-slate-500">Rientro a: </span>
             <span className="font-semibold">{warehouseAddress}</span>
           </div>
-          {route.notes ? (
-            <div className="mt-1">
-              <span className="text-slate-500">Note giro: </span>
-              {route.notes}
-            </div>
-          ) : null}
           <div className="mt-3 text-slate-500">Note autista:</div>
           <div className="mt-5 border-b border-slate-400" />
           <div className="mt-5 border-b border-slate-400" />

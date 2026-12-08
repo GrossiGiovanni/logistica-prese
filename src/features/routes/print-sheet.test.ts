@@ -92,3 +92,17 @@ describe("buildPrintStops", () => {
     expect(rows[0].n).toBe(1);
   });
 });
+
+describe("buildPrintStops - note interne", () => {
+  const withInternal = pickup({ rawNotes: "Chiamare prima", internalNotes: "Passare dall'ufficio" });
+  it("di default non mostra le note interne", () => {
+    expect(buildPrintStops([withInternal])[0].notes).toBe("Chiamare prima");
+  });
+  it("le mostra quando la filiale lo prevede (Torino), scartando quelle dell'import", () => {
+    expect(buildPrintStops([withInternal], { includeInternalNotes: true })[0].notes).toBe(
+      "Chiamare prima · Passare dall'ufficio",
+    );
+    const imported = pickup({ rawNotes: null, internalNotes: "Import AS400: prese.xlsx" });
+    expect(buildPrintStops([imported], { includeInternalNotes: true })[0].notes).toBe("");
+  });
+});

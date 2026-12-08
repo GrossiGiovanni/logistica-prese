@@ -5,6 +5,7 @@ import { PrintButton } from "@/features/routes/PrintButton";
 import { getRouteForPrint } from "@/features/routes/queries";
 import { warehouseForBranch } from "@/lib/warehouse-db";
 import { requireBranch } from "@/lib/branch";
+import { branchSettings } from "@/lib/branch-settings";
 
 export default async function StampaGiroPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +22,8 @@ export default async function StampaGiroPage({ params }: { params: Promise<{ id:
           Per un PDF scegli «Salva come PDF» come stampante.
         </span>
       </div>
-      <RoutePrintSheet route={route} warehouseAddress={warehouse.address} branchName={branch.name} />
+      <RoutePrintSheet route={route} warehouseAddress={warehouse.address} branchName={branch.name}
+            includeInternalNotes={branchSettings(branch.code).driverSeesInternalNotes} />
     </div>
   );
 }

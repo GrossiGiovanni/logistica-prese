@@ -163,7 +163,8 @@ export function computeMonthlyStats(input: MonthlyInput): MonthlyStats {
   const confirmed = monthRoutes.filter((r) => r.status === "CONFIRMED");
   const pastRoutes = confirmed.filter((r) => isPast(r.routeDate));
   const futureRoutes = confirmed.filter((r) => !isPast(r.routeDate));
-  const drafts = monthRoutes.filter((r) => r.status === "DRAFT");
+  // Bozze effettive: solo con fermate (i giri automatici vuoti non sono bozze da confermare).
+  const drafts = monthRoutes.filter((r) => r.status === "DRAFT" && r.stops.length > 0);
   const monthCarichi = input.carichi.filter((c) => inMonth(c.loadDate));
   const pastCarichi = monthCarichi.filter((c) => isPast(c.loadDate));
 

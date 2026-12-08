@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "@/features/auth/actions";
 import { switchBranch } from "@/features/branch/actions";
 import { Logo } from "./Logo";
+import { branchSettings } from "@/lib/branch-settings";
 
 type BranchInfo = { id: string; name: string; code: string };
 
@@ -26,8 +27,7 @@ const nav: NavItem[] = [
     children: [
       { href: "/prese", label: "Prese" },
       { href: "/importa", label: "Importa" },
-      // "Prese fisse" sospesa: le prese arrivano tutte dall'import AS400.
-      // { href: "/prese-fisse", label: "Prese fisse" },
+      // "Prese fisse": solo per le filiali che le usano (Torino), vedi navFor().
     ],
   },
   { href: "/giri", label: "Giri" },
@@ -92,6 +92,16 @@ function NavGroup({ label, links }: { label: string; links: NavLink[] }) {
   );
 }
 
+const PRESE_FISSE: NavLink = { href: "/prese-fisse", label: "Prese fisse" };
+
+/** Menu della filiale: "Prese fisse" solo dove sono attive (a Milano arriva tutto dall'AS400). */
+function navFor(code: string | undefined): NavItem[] {
+  if (!branchSettings(code).recurringPickups) return nav;
+  return nav.map((item) =>
+    "children" in item && item.label === "Prese" ? { ...item, children: [...item.children, PRESE_FISSE] } : item,
+  );
+}
+
 export function Sidebar({ userEmail, branch }: { userEmail?: string; branch?: BranchInfo | null }) {
   const pathname = usePathname();
 
@@ -131,7 +141,7 @@ export function Sidebar({ userEmail, branch }: { userEmail?: string; branch?: Br
         </div>
       ) : null}
       <nav className="flex-1 space-y-1 p-2">
-        {nav.map((item) =>
+        {navFor(branch?.code).map((item) =>
           "children" in item ? (
             <NavGroup key={item.label} label={item.label} links={item.children} />
           ) : (

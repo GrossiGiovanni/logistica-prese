@@ -218,6 +218,13 @@ export type RecurringPickupInput = z.infer<typeof recurringPickupSchema>;
 
 // Lo stato del giro NON fa parte del form: si conferma solo col pulsante
 // dedicato (setRouteStatus). Un campo "status" eventualmente inviato viene scartato.
+/** Targa: maiuscolo, spazi multipli ridotti a uno; vuota = nessuna targa. */
+const optionalPlate = z.preprocess((v) => {
+  if (v == null) return undefined;
+  const s = String(v).trim().replace(/\s+/g, " ").toUpperCase();
+  return s.length === 0 ? undefined : s;
+}, z.string().max(20).optional());
+
 export const routeSchema = z.object({
   routeDate: dateOnly,
   driverId: optionalString,
@@ -225,6 +232,7 @@ export const routeSchema = z.object({
   shift: routeShift,
   departureTime: optionalString,
   returnTime: optionalString,
+  trailerPlate: optionalPlate,
   km: optionalFloat,
   notes: optionalString,
 });

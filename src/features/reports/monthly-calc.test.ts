@@ -159,6 +159,14 @@ describe("3. Giri in bozza", () => {
     assert.equal(s.draftRoutesCount, 1);
     close(s.draftCost, 300);
   });
+
+  test("i giri in bozza vuoti (giri automatici non usati) non contano come bozze", () => {
+    const input = baseInput();
+    input.routes.push(route("vuoto", "2026-10-07", "E", "bilico", [], { status: "DRAFT" }));
+    const s = computeMonthlyStats(input);
+    assert.equal(s.draftRoutesCount, 1);
+    close(s.draftCost, 300);
+  });
 });
 
 describe("4. Forecast", () => {

@@ -37,6 +37,7 @@ import {
 } from "@/features/routes/whatsapp-message";
 import { getPianFilters, getOpDate } from "@/lib/persisted-filters";
 import { warehouseForBranch } from "@/lib/warehouse-db";
+import { settingsForBranch } from "@/lib/branch-settings-db";
 import type { TimeWindow, Priority } from "@prisma/client";
 
 
@@ -53,11 +54,11 @@ export default async function PianificazionePage({
 
   // Materializza le prese fisse del giorno (idempotente). I giri NON sono
   // automatici: l'operatore li crea manualmente.
-  await ensureRecurringForDate(selectedDate);
+  await ensureRecurringForDate(branchId, selectedDate);
   // Giri vuoti di mattina/pomeriggio per gli autisti con "Giri automatici".
   await ensureAutoRoutesForDate(branchId, selectedDate);
 
-  const [{ routes, kpi }, unassigned, resi, warehouse] = await Promise.all([
+  const [{ routes, kpi }, unassigned, resi, warehouse, settings] = await Promise.all([
     getDailyStats(branchId, selectedDate),
     listUnassignedPickups(branchId, selectedDate, {
       search: q || undefined,
@@ -74,6 +75,7 @@ export default async function PianificazionePage({
       orderBy: { createdAt: "asc" },
     }),
     warehouseForBranch(branchId),
+    settingsForBranch(branchId),
   ]);
 
   // Costi della giornata ripartiti (stessa logica di Home e report mensile).
@@ -235,6 +237,8 @@ export default async function PianificazionePage({
                           </span>
                           {` · ${routeOccupiedMeters(r)} m`}
                           {r.km != null ? ` · ${r.km} km` : ""}
+                          {r.departureTime ? ` · partenza ${r.departureTime}` : ""}
+                          {r.trailerPlate ? ` · semirim. ${r.trailerPlate}` : ""}
                           {routeTotalCost(r) != null ? ` · ${formatEuro(routeTotalCost(r))}` : ""}
                         </div>
                       </div>
@@ -244,7 +248,7 @@ export default async function PianificazionePage({
                             <WhatsAppButton
                               routeId={r.id}
                               digits={whatsappDigits(r.driver.phone)}
-                              message={buildWhatsappMessage(r, warehouse.address)}
+                              message={buildWhatsappMessage(r, warehouse.address, { includeInternalNotes: settings.driverSeesInternalNotes })}
                               compact
                             />
                           ) : (

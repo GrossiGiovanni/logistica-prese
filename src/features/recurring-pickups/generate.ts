@@ -1,53 +1,55 @@
 // Modulo server-only: usa prisma, va importato solo lato server.
 import { prisma } from "@/lib/db";
-import { parseDateOnly, weekdayKey, yesterdayInputValue, todayInputValue, addDaysInput } from "@/lib/dates";
+import { parseDateOnly, weekdayKey, todayInputValue } from "@/lib/dates";
+import { settingsForBranch } from "@/lib/branch-settings-db";
+import { isRecurringWindowDay, recurringToCreate } from "./select";
 
 export type GenerateResult = { created: number; skipped: number };
 
 /**
- * Genera le prese fisse per la data se è oggi o futura (non riscrive lo storico).
- * Idempotente: pensata per essere chiamata all'apertura di pianificazione/dashboard
- * così le ricorrenze con giorni+quantità compaiono senza un click manuale.
+ * Genera le prese fisse della filiale per la data (da oggi a +14 giorni, mai lo
+ * storico). Idempotente: chiamata all'apertura di Pianificazione e
+ * Pianificazione Plus, così le prese fisse compaiono senza un click.
+ *
+ * Attiva SOLO per le filiali con "recurringPickups" (src/lib/branch-settings.ts,
+ * oggi Torino): Milano riceve tutte le prese dall'import AS400 e le sue
+ * vecchie ricorrenze non devono generare nulla.
  */
-// SOSPESO: le prese arrivano tutte dall'import AS400, quindi la generazione
-// automatica delle prese fisse è momentaneamente disattivata. Per riattivarla
-// rimettere il flag a false (e ripristinare la voce "Prese fisse" nel menu).
-const RECURRING_SUSPENDED = true;
-
-export async function ensureRecurringForDate(dateStr: string): Promise<void> {
-  if (RECURRING_SUSPENDED) return;
-  // Finestra operativa: da ieri a +7 giorni. Evita che la semplice navigazione
-  // su date lontane nel futuro crei prese fisse per quelle date.
-  if (dateStr < yesterdayInputValue()) return;
-  if (dateStr > addDaysInput(todayInputValue(), 7)) return;
-  await generateRecurringPickups(dateStr);
+export async function ensureRecurringForDate(branchId: string, dateStr: string): Promise<void> {
+  if (!isRecurringWindowDay(dateStr, todayInputValue())) return;
+  try {
+    if (!(await settingsForBranch(branchId)).recurringPickups) return;
+    await generateRecurringPickups(branchId, dateStr);
+  } catch (err) {
+    console.warn("[ensureRecurringForDate] errore:", err);
+  }
 }
 
 /**
- * Genera le prese del giorno a partire dalle prese fisse attive.
+ * Genera le prese del giorno della filiale a partire dalle sue prese fisse attive.
  *
- * - prende le RecurringPickup attive valide per il giorno della settimana;
+ * - prende le RecurringPickup attive della filiale valide per quel giorno della settimana;
  * - per ognuna crea una Pickup con sourceType RECURRING copiando i default;
- * - status READY se i dati minimi (pallet) sono presenti, altrimenti DRAFT;
- * - evita duplicati: salta se esiste già una Pickup per (data + ricorrenza).
+ * - evita duplicati (vedi recurringToCreate): una sola per ricorrenza e nessuna
+ *   se il cliente ha già una presa quel giorno allo stesso indirizzo; il vincolo
+ *   unico (data + ricorrenza) protegge anche da due aperture contemporanee.
  */
-export async function generateRecurringPickups(dateStr: string): Promise<GenerateResult> {
+export async function generateRecurringPickups(branchId: string, dateStr: string): Promise<GenerateResult> {
   const date = parseDateOnly(dateStr);
   const dayKey = weekdayKey(date); // es. "monday"
 
   const recurrings = await prisma.recurringPickup.findMany({
-    where: { active: true, [dayKey]: true },
+    where: { branchId, active: true, [dayKey]: true },
   });
   if (recurrings.length === 0) return { created: 0, skipped: 0 };
 
-  // Una sola query per sapere quali ricorrenze hanno già la presa del giorno.
+  // Prese della giornata già presenti per questi clienti (fisse o inserite a mano).
   const existing = await prisma.pickup.findMany({
-    where: { pickupDate: date, recurringPickupId: { in: recurrings.map((r) => r.id) } },
-    select: { recurringPickupId: true },
+    where: { branchId, pickupDate: date, customerId: { in: recurrings.map((r) => r.customerId) } },
+    select: { recurringPickupId: true, customerId: true, addressId: true },
   });
-  const existingIds = new Set(existing.map((e) => e.recurringPickupId));
 
-  const toCreate = recurrings.filter((r) => !existingIds.has(r.id));
+  const toCreate = recurringToCreate(recurrings, existing);
   if (toCreate.length === 0) return { created: 0, skipped: recurrings.length };
 
   // Creazione in blocco: una sola round-trip al database.

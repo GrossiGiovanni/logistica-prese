@@ -85,6 +85,8 @@ export default async function GiriPage({
                         ? ` / ${route.vehicle.capacityPallets}`
                         : ""}
                       {` · ${routeOccupiedMeters(route)} m`}
+                      {route.departureTime ? ` · partenza ${route.departureTime}` : ""}
+                      {route.trailerPlate ? ` · semirim. ${route.trailerPlate}` : ""}
                     </div>
                   </div>
                   <div className="max-w-md">

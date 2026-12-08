@@ -312,6 +312,7 @@ model Route {
   status             RouteStatus @default(DRAFT)
   departureTime      String? // Ora partenza (HH:MM)
   returnTime         String? // Ora rientro (HH:MM)
+  trailerPlate       String? // Targa del semirimorchio, comunicata all'autista
   km                 Float? // Km percorsi (inserimento manuale)
   lastWhatsappSentAt DateTime? // Storico ultimo invio del giro su WhatsApp
   notes              String?

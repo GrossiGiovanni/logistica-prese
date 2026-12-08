@@ -3,7 +3,7 @@
 import { useActionState, useState, useRef, useEffect, useCallback, startTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Route, Driver, Vehicle } from "@prisma/client";
-import { createRoute, updateRoute, autosaveRouteDraft } from "./actions";
+import { createRoute, updateRoute, autosaveRouteDraft, confirmRoute } from "./actions";
 import { FormSection, Field } from "@/components/forms/FormSection";
 import { routeShiftLabels, vehicleTypeLabels, toOptions } from "@/lib/labels";
 import { toDateInputValue } from "@/lib/dates";
@@ -47,6 +47,11 @@ export function RouteForm({
         if (id) {
           fd.set("id", id);
           const res = await updateRoute(prev, fd);
+          // "Salva e conferma": prima i dati, poi lo stato (azione dedicata).
+          if (res.ok && fd.get("intent") === "confirm") {
+            await confirmRoute(id);
+            router.refresh();
+          }
           // "Crea giro" su una bozza già salvata in automatico: apri il giro.
           if (res.ok && isNew) router.push(`/giri/${id}`);
           return res;
@@ -67,6 +72,8 @@ export function RouteForm({
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (submitter?.value === "confirm") fd.set("intent", "confirm");
     startTransition(() => formAction(fd));
   }
   const errors = state && !state.ok ? state.fieldErrors : undefined;
@@ -202,6 +209,21 @@ export function RouteForm({
             ))}
           </select>
         </Field>
+        <Field
+          label="Targa semirimorchio"
+          htmlFor="trailerPlate"
+          error={errors?.trailerPlate}
+          hint="Comunicata all'autista su WhatsApp e sul foglio di viaggio."
+        >
+          <input
+            id="trailerPlate"
+            name="trailerPlate"
+            defaultValue={route?.trailerPlate ?? ""}
+            maxLength={20}
+            placeholder="es. XA123BC"
+            className="field-input uppercase"
+          />
+        </Field>
         {/* Nessun campo "Stato": il giro si conferma solo col pulsante dedicato,
             così il salvataggio (anche automatico) non può mai cambiarlo. */}
         <Field label="Ora partenza" htmlFor="departureTime" error={errors?.departureTime}>
@@ -229,6 +251,17 @@ export function RouteForm({
         <button type="submit" className="btn-primary" disabled={isPending}>
           {isPending ? "Attendere..." : draftId ? "Salva modifiche" : "Crea giro"}
         </button>
+        {route && route.status === "DRAFT" ? (
+          <button
+            type="submit"
+            value="confirm"
+            className="btn-secondary border-emerald-300 text-emerald-700"
+            disabled={isPending}
+            title="Salva i dati e conferma il giro"
+          >
+            Salva e conferma
+          </button>
+        ) : null}
         {draftId && !route ? (
           <a href={`/giri/${draftId}`} className="btn-secondary">
             Apri giro (assegna prese)
@@ -236,13 +269,16 @@ export function RouteForm({
         ) : null}
         <a href="/giri" className="btn-secondary">Indietro</a>
 
-        {/* Stato del salvataggio automatico in bozza */}
+        {/* Stato del salvataggio automatico. Il salvataggio automatico NON cambia
+            lo stato del giro: un giro confermato resta confermato. */}
         <span className="ml-auto text-xs text-slate-400">
           {saving
-            ? "Salvataggio bozza…"
+            ? "Salvataggio…"
             : savedAt
-              ? `Bozza salvata alle ${savedAt}`
-              : "Le modifiche vengono salvate automaticamente in bozza"}
+              ? `Salvato alle ${savedAt}`
+              : route?.status === "CONFIRMED"
+                ? "Le modifiche vengono salvate automaticamente (il giro resta confermato)"
+                : "Le modifiche vengono salvate automaticamente"}
         </span>
       </div>
     </form>

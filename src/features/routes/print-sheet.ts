@@ -2,6 +2,7 @@
 // Modulo puro: trasforma le fermate del giro nelle righe della tabella.
 import type { TimeWindow } from "@prisma/client";
 import { timeWindowLabels } from "@/lib/labels";
+import { pickupDriverNotes } from "@/lib/branch-settings";
 
 type PrintAddress = {
   street: string;
@@ -21,6 +22,7 @@ export type PrintStopInput = {
     colli: number | null;
     requiresTailLift: boolean;
     rawNotes: string | null;
+    internalNotes?: string | null;
     customer: { name: string; phone: string | null };
     address: PrintAddress;
   } | null;
@@ -71,7 +73,10 @@ function pickupTime(p: NonNullable<PrintStopInput["pickup"]>): string {
 }
 
 /** Righe del foglio di viaggio, nell'ordine delle fermate (numerate da 1). */
-export function buildPrintStops(stops: PrintStopInput[]): PrintStopRow[] {
+export function buildPrintStops(
+  stops: PrintStopInput[],
+  opts: { includeInternalNotes?: boolean } = {},
+): PrintStopRow[] {
   const rows: PrintStopRow[] = [];
   for (const s of stops) {
     if (s.pickup) {
@@ -85,7 +90,11 @@ export function buildPrintStops(stops: PrintStopInput[]): PrintStopRow[] {
         address: formatAddress(p.address),
         time: pickupTime(p),
         quantity: joinParts([qty(p.pallets, "pallet"), qty(p.colli, "colli")]),
-        notes: joinParts([p.requiresTailLift && "Sponda idraulica", p.rawNotes, p.address.notes]),
+        notes: joinParts([
+          p.requiresTailLift && "Sponda idraulica",
+          ...pickupDriverNotes(p, Boolean(opts.includeInternalNotes)),
+          p.address.notes,
+        ]),
       });
     } else if (s.reso) {
       const r = s.reso;

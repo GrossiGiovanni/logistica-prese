@@ -33,6 +33,7 @@ import { routeTotalCost, formatEuro } from "@/lib/costs";
 import { pointParam } from "@/lib/distance";
 import { warehouseParam } from "@/lib/warehouse";
 import { warehouseForBranch } from "@/lib/warehouse-db";
+import { settingsForBranch } from "@/lib/branch-settings-db";
 import { RouteMapEmbed } from "@/features/map/RouteMapEmbed";
 import { WhatsAppButton } from "@/features/routes/WhatsAppButton";
 import {
@@ -58,12 +59,13 @@ export default async function GiroDettaglioPage({
   if (!route) notFound();
 
   const dateStr = toDateInputValue(route.routeDate);
-  const [unassigned, activeDrivers, activeVehicles, dayRoutes, warehouse] = await Promise.all([
+  const [unassigned, activeDrivers, activeVehicles, dayRoutes, warehouse, settings] = await Promise.all([
     listUnassignedPickups(branchId, dateStr, { search: q || undefined }),
     listActiveDrivers(branchId),
     listActiveVehicles(branchId),
     listDayRoutesForWarnings(branchId, route.routeDate),
     warehouseForBranch(branchId),
+    settingsForBranch(branchId),
   ]);
 
   // Includi sempre autista/mezzo già assegnati tra le opzioni (anche se inattivi),
@@ -110,17 +112,34 @@ export default async function GiroDettaglioPage({
         <Link href={`/giri/${route.id}/stampa`} target="_blank" className="btn-secondary" title="Foglio di viaggio da stampare o salvare in PDF">
           Stampa giro
         </Link>
-        <form action={setRouteStatus}>
-          <input type="hidden" name="id" value={route.id} />
-          <input
-            type="hidden"
-            name="status"
-            value={route.status === "CONFIRMED" ? "DRAFT" : "CONFIRMED"}
-          />
-          <ConfirmButton variant="primary">
-            {route.status === "CONFIRMED" ? "Riporta in bozza" : "Conferma giro"}
-          </ConfirmButton>
-        </form>
+        {/* Stato sempre visibile. Pulsanti con stato di destinazione esplicito:
+            "Riporta in bozza" chiede conferma, così un doppio clic su
+            "Conferma giro" non annulla la conferma. */}
+        {route.status === "CONFIRMED" ? (
+          <>
+            <span className="inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+              ✓ Giro confermato
+            </span>
+            <form action={setRouteStatus}>
+              <input type="hidden" name="id" value={route.id} />
+              <input type="hidden" name="status" value="DRAFT" />
+              <ConfirmButton confirm="Riportare il giro in bozza? Non verrà più conteggiato in costi e KPI finché non lo confermi di nuovo.">
+                Riporta in bozza
+              </ConfirmButton>
+            </form>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700">
+              Bozza
+            </span>
+            <form action={setRouteStatus}>
+              <input type="hidden" name="id" value={route.id} />
+              <input type="hidden" name="status" value="CONFIRMED" />
+              <ConfirmButton variant="primary">Conferma giro</ConfirmButton>
+            </form>
+          </>
+        )}
       </PageHeader>
 
       {warnings.length > 0 ? (
@@ -144,6 +163,12 @@ export default async function GiroDettaglioPage({
             <span className="ml-2 text-slate-500">· Resi: <b className="text-slate-700">{totalResi}</b></span>
           ) : null}
         </div>
+        {route.trailerPlate ? (
+          <div>
+            <span className="text-slate-500">Semirimorchio: </span>
+            <span className="font-medium text-slate-800">{route.trailerPlate}</span>
+          </div>
+        ) : null}
         <div>
           <span className="text-slate-500">Orari: </span>
           <span className="font-medium text-slate-800">
@@ -176,7 +201,7 @@ export default async function GiroDettaglioPage({
             <WhatsAppButton
               routeId={route.id}
               digits={whatsappDigits(route.driver?.phone)}
-              message={buildWhatsappMessage(route, warehouse.address)}
+              message={buildWhatsappMessage(route, warehouse.address, { includeInternalNotes: settings.driverSeesInternalNotes })}
             />
           ) : (
             <span className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">

@@ -77,7 +77,7 @@ export default async function PianificazionePlusPage({
   const branchId = await requireBranchId();
   const selectedDate = safeDateInput([date, await getOpDate()], tomorrowInputValue());
 
-  await ensureRecurringForDate(selectedDate);
+  await ensureRecurringForDate(branchId, selectedDate);
   // Giri vuoti di mattina/pomeriggio per gli autisti con "Giri automatici".
   await ensureAutoRoutesForDate(branchId, selectedDate);
 

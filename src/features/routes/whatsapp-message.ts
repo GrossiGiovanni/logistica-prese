@@ -4,6 +4,7 @@
 import type { TimeWindow, RouteShift } from "@prisma/client";
 import { timeWindowLabels, routeLabel } from "@/lib/labels";
 import { formatDateIt } from "@/lib/dates";
+import { pickupDriverNotes } from "@/lib/branch-settings";
 
 type StopLite = {
   pickup: {
@@ -11,6 +12,7 @@ type StopLite = {
     pallets: number | null;
     timeWindow: TimeWindow;
     rawNotes: string | null;
+    internalNotes?: string | null;
     customer: { name: string };
     address: { street: string; city: string; province: string };
   } | null;
@@ -28,6 +30,9 @@ export type WhatsappRoute = {
   routeDate: Date;
   shift: RouteShift;
   km: number | null;
+  departureTime: string | null;
+  notes: string | null;
+  trailerPlate: string | null;
   driver: { name: string } | null;
   vehicle: { name: string } | null;
   stops: StopLite[];
@@ -44,13 +49,19 @@ export function isValidWhatsappNumber(phone: string | null | undefined): boolean
 }
 
 /** Testo del messaggio da inviare all'autista (solo testo, niente emoji). */
-export function buildWhatsappMessage(route: WhatsappRoute, warehouseAddress: string): string {
+export function buildWhatsappMessage(
+  route: WhatsappRoute,
+  warehouseAddress: string,
+  opts: { includeInternalNotes?: boolean } = {},
+): string {
   const lines: string[] = [];
   lines.push(`*${routeLabel(route)}*`);
   lines.push(`Data: ${formatDateIt(route.routeDate)}`);
   if (route.vehicle) lines.push(`Mezzo: ${route.vehicle.name}`);
+  if (route.trailerPlate) lines.push(`Semirimorchio: ${route.trailerPlate}`);
   if (route.km != null) lines.push(`Km totali: ${route.km} km`);
-  lines.push(`Partenza: ${warehouseAddress}`);
+  lines.push(`Partenza: ${warehouseAddress}${route.departureTime ? ` - ore ${route.departureTime}` : ""}`);
+  if (route.notes?.trim()) lines.push(`Note giro: ${route.notes.trim()}`);
   lines.push("");
   lines.push(`FERMATE (${route.stops.length}):`);
 
@@ -67,7 +78,8 @@ export function buildWhatsappMessage(route: WhatsappRoute, warehouseAddress: str
         .filter(Boolean)
         .join(" - ");
       if (meta) lines.push(`   ${meta}`);
-      if (p.rawNotes) lines.push(`   Note: ${p.rawNotes}`);
+      const notes = pickupDriverNotes(p, Boolean(opts.includeInternalNotes));
+      if (notes.length > 0) lines.push(`   Note: ${notes.join(" - ")}`);
     } else if (s.reso) {
       const r = s.reso;
       const num = r.distintaNumber ? `[${r.distintaNumber}] ` : "";

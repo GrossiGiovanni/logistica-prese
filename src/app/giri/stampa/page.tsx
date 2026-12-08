@@ -4,6 +4,7 @@ import { PrintButton } from "@/features/routes/PrintButton";
 import { listRoutesForPrint } from "@/features/routes/queries";
 import { warehouseForBranch } from "@/lib/warehouse-db";
 import { requireBranch } from "@/lib/branch";
+import { branchSettings } from "@/lib/branch-settings";
 import { formatDateIt, parseDateOnly, safeDateInput, tomorrowInputValue } from "@/lib/dates";
 
 // Tutti i fogli di viaggio della giornata (un giro per pagina): solo i giri
@@ -41,6 +42,7 @@ export default async function StampaGiriGiornoPage({
             route={r}
             warehouseAddress={warehouse.address}
             branchName={branch.name}
+            includeInternalNotes={branchSettings(branch.code).driverSeesInternalNotes}
             pageBreak={i < routes.length - 1}
           />
         ))

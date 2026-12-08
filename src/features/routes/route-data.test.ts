@@ -42,3 +42,30 @@ describe("lo stato del giro non passa MAI dal form", () => {
     expect(d.routeDate.toISOString().slice(0, 10)).toBe("2026-10-06");
   });
 });
+
+describe("targa semirimorchio e campi svuotabili", () => {
+  it("la targa viene salvata in maiuscolo, senza spazi doppi", () => {
+    const parsed = parseForm(routeSchema, form({ ...BASE, trailerPlate: "  xa 123  bc " }));
+    if (!parsed.success) throw new Error("form non valido");
+    expect(routeEditableData(parsed.data).trailerPlate).toBe("XA 123 BC");
+  });
+
+  it("svuotare targa, orari e note li cancella davvero (null), non li lascia com'erano", () => {
+    const parsed = parseForm(
+      routeSchema,
+      form({ ...BASE, trailerPlate: "", departureTime: "", returnTime: "", notes: "" }),
+    );
+    if (!parsed.success) throw new Error("form non valido");
+    const d = routeEditableData(parsed.data);
+    expect(d.trailerPlate).toBeNull();
+    expect(d.departureTime).toBeNull();
+    expect(d.returnTime).toBeNull();
+    expect(d.notes).toBeNull();
+  });
+
+  it("i km (calcolati, non nel form) non vengono toccati", () => {
+    const parsed = parseForm(routeSchema, form(BASE));
+    if (!parsed.success) throw new Error("form non valido");
+    expect(routeEditableData(parsed.data).km).toBeUndefined();
+  });
+});

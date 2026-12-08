@@ -177,14 +177,31 @@ export async function recalculateRouteKm(formData: FormData): Promise<void> {
   redirect(`/giri/${id}`);
 }
 
-/** Cambia lo stato del giro (DRAFT/CONFIRMED): UNICO punto che scrive lo stato. */
+/**
+ * UNICO punto che scrive lo stato del giro (DRAFT/CONFIRMED). Lo stato di
+ * destinazione è sempre esplicito: un doppio clic su "Conferma" non può
+ * riportare il giro in bozza.
+ */
+async function writeRouteStatus(id: string, status: "DRAFT" | "CONFIRMED"): Promise<void> {
+  const branchId = await requireBranchId();
+  await prisma.route.updateMany({ where: { id, branchId }, data: { status } });
+  revalidateRoutes(id);
+}
+
+/** Cambia lo stato del giro dai pulsanti del dettaglio. */
 export async function setRouteStatus(formData: FormData): Promise<void> {
   const id = formData.get("id") as string;
   const status = formData.get("status");
   if (!id || (status !== "DRAFT" && status !== "CONFIRMED")) return;
-  await prisma.route.update({ where: { id }, data: { status } });
-  revalidateRoutes(id);
+  await writeRouteStatus(id, status);
   redirect(`/giri/${id}`);
+}
+
+/** Conferma il giro dopo il salvataggio del form ("Salva e conferma"). */
+export async function confirmRoute(id: string): Promise<{ ok: boolean }> {
+  if (!id) return { ok: false };
+  await writeRouteStatus(id, "CONFIRMED");
+  return { ok: true };
 }
 
 /** Elimina un giro: le sue fermate spariscono e le prese tornano da assegnare. */

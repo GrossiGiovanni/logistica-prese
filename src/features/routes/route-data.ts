@@ -17,5 +17,12 @@ export function routeEditableData(data: RouteInput) {
     routeDate: parseDateOnly(routeDate),
     driverId: driverId ?? null,
     vehicleId: vehicleId ?? null,
+    // Campi testuali svuotabili: vuoto = null (con undefined Prisma lascerebbe
+    // il vecchio valore e non si potrebbero cancellare). I km NO: sono
+    // calcolati e non arrivano dal form.
+    departureTime: rest.departureTime ?? null,
+    returnTime: rest.returnTime ?? null,
+    notes: rest.notes ?? null,
+    trailerPlate: rest.trailerPlate ?? null,
   };
 }

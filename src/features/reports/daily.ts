@@ -23,6 +23,7 @@ export const routeCostSelect = {
   km: true,
   vehicle: { select: { dailyCost: true, costPerKm: true } },
   driver: { select: { company: true } },
+  _count: { select: { stops: true } },
 } satisfies Prisma.RouteSelect;
 
 export type DailyCosts = CostBreakdown & { draftCost: number };
@@ -38,6 +39,7 @@ export async function getDailyCosts(branchId: string, dateStr: string): Promise<
 
   return {
     ...computeCostBreakdown({ routes, carichi }),
-    draftCost: draftRoutesCost(routes),
+    // Bozze con fermate: i giri automatici vuoti non sono un costo in sospeso.
+    draftCost: draftRoutesCost(routes.filter((r) => r._count.stops > 0)),
   };
 }
